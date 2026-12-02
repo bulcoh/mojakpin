@@ -1,45 +1,243 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모작 핀 v0.1</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
+<style>
+:root{--ink:#111;--gray:#a0a0a0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--gray);color:var(--ink);font:16px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif}
+.page{max-width:720px;min-height:100vh;margin:0 auto;padding:16px 56px 60px;border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
+h1{margin:0 0 18px;text-align:center;font:400 56px/1.1 "Nanum Pen Script",cursive}
+#drop{height:200px;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:52px;letter-spacing:-1px;transition:background .15s}
+#drop.over{background:rgba(255,255,255,.28)}
+#log{margin:8px 0 0;font-size:13px;min-height:20px}
+#log div{margin:2px 0}
+#log .dbg{font-size:11px;opacity:.7;word-break:break-all}
+.thumbs{display:flex;align-items:center;gap:8px;margin:6px 0 0;min-height:52px;flex-wrap:wrap}
+.thumbs b{font-size:28px;font-weight:400;margin-right:6px}
+.thumbs button{padding:0;width:48px;height:48px;border:2px solid var(--ink);background:none;cursor:pointer}
+.thumbs button.low{border-color:#c0392b;border-style:dashed}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs button:hover img{opacity:.35}
+.size{display:flex;gap:28px;margin-top:34px;font-size:20px}
+.size label{display:flex;align-items:center;gap:8px;flex:1}
+input[type=number]{width:100%;font:inherit;background:transparent;color:var(--ink);border:0;border-bottom:2px solid var(--ink);padding:2px 4px;border-radius:0}
+.ratio{display:flex;align-items:center;gap:18px;margin-top:14px;font-size:20px}
+.ratio input{flex:1;accent-color:var(--ink)}
+.ratio output{min-width:3em;text-align:right}
+.previews{display:flex;gap:24px;margin-top:14px}
+.previews canvas{flex:1;min-width:0;width:50%;display:block;border:2px solid var(--ink)}
+#dl{display:block;margin:34px auto 0;width:300px;padding:14px 0;font:inherit;font-size:32px;color:var(--ink);background:transparent;border:2px solid var(--ink);cursor:pointer}
+#dl:disabled{opacity:.4;cursor:default}
+#dl:not(:disabled):hover{background:rgba(255,255,255,.28)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>모작 핀 v0.1</h1>
+  <div id="drop" tabindex="0">Drag&amp;Drop</div>
+  <div id="log" aria-live="polite"></div>
+  <div class="thumbs"><b id="count">0장</b><span id="thumbs" style="display:contents"></span></div>
+  <div class="size">
+    <label>가로(<input type="number" id="w" min="200" max="8000">)</label>
+    <label>세로(<input type="number" id="h" min="200" max="8000">)</label>
+  </div>
+  <div class="ratio"><span>그림 너비 영역</span><input type="range" id="ratio" min="20" max="80" step="1" aria-label="그림 너비 영역"><output id="ratioV"></output></div>
+  <div class="previews"><canvas id="pvL"></canvas><canvas id="pvP"></canvas></div>
+  <button id="dl" disabled>다운로드</button>
+</div>
 
-const CORS = { "Access-Control-Allow-Origin": "*" };
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+// Cloudflare Worker 주소를 만든 뒤 여기에 붙여 넣으세요. 예: "https://moja-proxy.내이름.workers.dev"
+// 비워두면 핀터레스트 이미지 서버에 직접 요청해요(브라우저가 막으면 실패).
 const PROXY = "https://young-dust-95f5.bulcohiplay50.workers.dev";
-  
-export default {
-  async fetch(req) {
-    if (req.method === "OPTIONS") {
-      return new Response(null, { headers: { ...CORS, "Access-Control-Allow-Methods": "GET" } });
-    }
-    const q = new URL(req.url).searchParams;
-    try {
-      if (q.get("url")) {
-        const t = new URL(q.get("url"));
-        if (t.protocol !== "https:" || t.hostname !== "i.pinimg.com") {
-          return new Response("blocked", { status: 403, headers: CORS });
-        }
-        const r = await fetch(t.href, {
-          headers: { "User-Agent": UA, "Referer": "https://www.pinterest.com/" },
-          cf: { cacheEverything: true, cacheTtl: 86400 },
-        });
-        if (!r.ok) return new Response("upstream " + r.status, { status: r.status, headers: CORS });
-        return new Response(r.body, {
-          headers: { ...CORS, "Content-Type": r.headers.get("Content-Type") || "image/jpeg", "Cache-Control": "public, max-age=86400" },
-        });
+
+const $ = s => document.querySelector(s);
+const GRAY = 128, QUALITY = 0.92;
+const cfg = {w:2560, h:1600, ratio:50};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("moja-cfg") || "{}")); } catch(e){}
+let items = [], seq = 0;
+
+// ---------- 설정 ----------
+function applyUI(){
+  $("#w").value = cfg.w; $("#h").value = cfg.h; $("#ratio").value = cfg.ratio;
+  $("#ratioV").textContent = cfg.ratio + "%";
+}
+function onChange(){
+  cfg.w = Math.max(200, Math.min(8000, +$("#w").value || 2560));
+  cfg.h = Math.max(200, Math.min(8000, +$("#h").value || 1600));
+  cfg.ratio = +$("#ratio").value;
+  try { localStorage.setItem("moja-cfg", JSON.stringify(cfg)); } catch(e){}
+  $("#ratioV").textContent = cfg.ratio + "%";
+  drawPreviews();
+}
+["w","h","ratio"].forEach(id => $("#"+id).addEventListener("input", onChange));
+
+// ---------- 합성 ----------
+function compose(cv, src, W, H){
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  c.fillStyle = `rgb(${GRAY},${GRAY},${GRAY})`; c.fillRect(0,0,W,H);
+  const area = W*cfg.ratio/100, sw = src.naturalWidth, sh = src.naturalHeight;
+  const k = Math.min(area/sw, H/sh);
+  c.drawImage(src, (area-sw*k)/2, (H-sh*k)/2, sw*k, sh*k);
+}
+function drawPreviews(){
+  [["#pvL",4/3],["#pvP",3/4]].forEach(([sel,asp]) => {
+    const cv = $(sel), W = 320, H = Math.round(320*cfg.h/cfg.w);
+    cv.width = W; cv.height = H;
+    const c = cv.getContext("2d");
+    c.fillStyle = "#8a8a8a"; c.fillRect(0,0,W,H);
+    const area = W*cfg.ratio/100, k = Math.min(area/(asp*100), H/100);
+    c.fillStyle = "#c9c9c9"; c.fillRect((area-asp*100*k)/2,(H-100*k)/2,asp*100*k,100*k);
+    c.fillStyle = "#111"; c.fillRect(area-1.5,0,3,H);
+  });
+}
+
+// ---------- 목록 ----------
+function renderThumbs(){
+  const box = $("#thumbs"); box.innerHTML = "";
+  items.forEach(it => {
+    const b = document.createElement("button");
+    b.title = (it.low ? "저해상도 · " : "") + `${it.img.naturalWidth}×${it.img.naturalHeight} · 클릭하면 삭제`;
+    if (it.low) b.className = "low";
+    const im = document.createElement("img"); im.src = it.img.src; im.alt = it.name;
+    b.append(im);
+    b.onclick = () => { items = items.filter(x => x !== it); renderThumbs(); };
+    box.append(b);
+  });
+  $("#count").textContent = items.length + "장";
+  $("#dl").disabled = !items.length;
+}
+function toBlob(it){
+  const cv = document.createElement("canvas");
+  compose(cv, it.img, cfg.w, cfg.h);
+  return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("이미지 변환 실패")), "image/jpeg", QUALITY));
+}
+function save(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$("#dl").onclick = async () => {
+  const btn = $("#dl"); btn.disabled = true;
+  try {
+    if (items.length === 1) save(await toBlob(items[0]), items[0].name);
+    else {
+      if (typeof JSZip === "undefined") throw new Error("ZIP 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.");
+      const zip = new JSZip();
+      for (let i = 0; i < items.length; i++){
+        btn.textContent = `${i+1}/${items.length}`;
+        zip.file(items[i].name, await toBlob(items[i]));
       }
-      if (q.get("page")) {
-        const t = new URL(q.get("page"));
-        if (!/(^|\.)pinterest\.[a-z.]+$/i.test(t.hostname) && t.hostname !== "pin.it") {
-          return new Response("blocked", { status: 403, headers: CORS });
-        }
-        const r = await fetch(t.href, { redirect: "follow", headers: { "User-Agent": UA } });
-        const html = await r.text();
-        const m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)
-               || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image/i);
-        return new Response(JSON.stringify({ image: m ? m[1] : null }), {
-          headers: { ...CORS, "Content-Type": "application/json" },
-        });
-      }
-    } catch (e) {
-      return new Response("error", { status: 400, headers: CORS });
+      save(await zip.generateAsync({type:"blob", compression:"STORE"}), "모작핀.zip");
     }
-    return new Response("moja proxy ok", { headers: CORS });
-  },
+  } catch(e){ log("다운로드 실패: " + e.message, "err"); }
+  btn.textContent = "다운로드"; btn.disabled = !items.length;
 };
+
+// ---------- 이미지 가져오기 ----------
+function log(msg, cls){
+  const d = document.createElement("div"); d.textContent = msg; if (cls) d.className = cls;
+  const l = $("#log"); l.append(d); while (l.children.length > 5) l.firstChild.remove();
+}
+function loadImg(url, cors){
+  return new Promise((res, rej) => {
+    const im = new Image(); if (cors) im.crossOrigin = "anonymous";
+    im.onload = () => res(im); im.onerror = () => rej(new Error("load"));
+    im.src = url;
+  });
+}
+async function viaProxy(u){
+  const r = await fetch(PROXY + "?url=" + encodeURIComponent(u));
+  if (!r.ok) throw new Error("proxy " + r.status);
+  const b = await r.blob();
+  if (!b.type.startsWith("image/")) throw new Error("not image");
+  return loadImg(URL.createObjectURL(b), false);
+}
+const isPinImg = u => /^https?:\/\/i\.pinimg\.com\//.test(u);
+const isPinPage = u => /^https?:\/\/([a-z]+\.)?pinterest\.[a-z.]+\/pin\/|^https?:\/\/pin\.it\//i.test(u);
+function candidates(u){
+  if (!isPinImg(u)) return [u];
+  const base = u.replace(/\/(?:\d+x|originals)\//, "/@@/");
+  if (!base.includes("/@@/")) return [u];
+  return [...new Set([base.replace("@@","originals"), base.replace("@@","736x"), u])];
+}
+async function addFromUrl(url){
+  if (isPinPage(url)){            // 핀 링크만 넘어온 경우: 중계가 있으면 대표 이미지를 찾아봄
+    if (!PROXY) return false;
+    try {
+      const j = await (await fetch(PROXY + "?page=" + encodeURIComponent(url))).json();
+      if (!j.image) return false;
+      url = j.image;
+    } catch(e){ return false; }
+  }
+  for (const u of candidates(url)){
+    try {
+      const im = PROXY && isPinImg(u) ? await viaProxy(u) : await loadImg(u, true);
+      items.push({img: im, low: im.naturalWidth < 1000, name: "pin_" + String(++seq).padStart(3,"0") + ".jpg"});
+      renderThumbs(); return true;
+    } catch(e){}
+  }
+  return false;
+}
+async function addFromFile(f){
+  try {
+    const im = await loadImg(URL.createObjectURL(f), false);
+    items.push({img: im, low: im.naturalWidth < 1000, name: "pin_" + String(++seq).padStart(3,"0") + ".jpg"});
+    renderThumbs(); return true;
+  } catch(e){ return false; }
+}
+function extract(dt){   // await 전에 동기적으로 모두 읽어야 해요
+  const urls = [], dbg = [];
+  const html = dt.getData("text/html");
+  if (html){
+    try {
+      new DOMParser().parseFromString(html,"text/html").querySelectorAll("img").forEach(i => {
+        i.src && urls.push(i.src);
+        (i.getAttribute("srcset")||"").split(",").forEach(s => { const x = s.trim().split(/\s+/)[0]; if (/^https?:/.test(x)) urls.push(x); });
+      });
+    } catch(e){}
+  }
+  [...(dt.types||[])].forEach(t => {
+    let v = ""; try { v = dt.getData(t); } catch(e){}
+    dbg.push(t + "=" + (v ? v.slice(0,90) : "(비어 있음)"));
+    if (/uri-list|plain|url/i.test(t)) v.split(/\s+/).forEach(s => /^https?:\/\//.test(s) && urls.push(s));
+  });
+  const files = [...dt.files];
+  [...(dt.items||[])].forEach(it => { if (it.kind === "file") { const f = it.getAsFile(); if (f && !files.includes(f)) files.push(f); } });
+  const uniq = [...new Set(urls)];
+  const ordered = [...uniq.filter(isPinImg), ...uniq.filter(u => !isPinImg(u) && !isPinPage(u)), ...uniq.filter(isPinPage)];
+  return {urls: ordered, files: files.filter(f => f.type.startsWith("image/")), dbg};
+}
+
+const drop = $("#drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", async e => {
+  const {urls, files, dbg} = extract(e.dataTransfer);
+  if (!urls.length && !files.length){
+    log("이미지를 찾지 못했어요. 그림 자체를 끌어다 놓아 주세요.", "err");
+    log("[진단] " + (dbg.join(" | ") || "전달된 데이터가 없어요"), "dbg");
+    return;
+  }
+  let ok = false;
+  for (const u of urls){ if (await addFromUrl(u)) { ok = true; break; } }
+  if (ok) return;
+  for (const f of files) ok = (await addFromFile(f)) || ok;
+  if (ok) return log("큰 이미지를 가져오지 못해서, 끌어온 작은 이미지를 넣었어요.");
+  log(PROXY ? "중계를 거쳐도 이미지를 가져오지 못했어요." : "이미지 서버가 가져오기를 막고 있어요. 중계(Worker) 설정이 필요해요.", "err");
+  log("[진단] " + dbg.join(" | "), "dbg");
+});
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+applyUI(); drawPreviews(); renderThumbs();
+</script>
+</body>
+</html>
