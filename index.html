@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모작 연습 템플릿 메이커</title>
+<style>
+:root{--bg:#1d1f21;--panel:#26292c;--line:#3a3e42;--text:#e6e4df;--mute:#9a9d9f;--accent:#e8c547;--err:#ff8a7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif}
+header{padding:20px 28px 0}
+h1{margin:0;font-size:22px;font-weight:700}
+header p{margin:4px 0 0;color:var(--mute);font-size:13px}
+main{display:grid;grid-template-columns:320px 1fr;gap:20px;padding:20px 28px 40px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;position:sticky;top:12px}
+label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mute)}
+.row{display:flex;gap:8px;align-items:center}
+input[type=number],select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:inherit}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.val{float:right;color:var(--text)}
+button{background:var(--accent);color:#1d1f21;border:0;border-radius:6px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500;padding:5px 9px;font-size:13px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.previews{display:flex;gap:10px;margin-top:14px}
+.previews figure{margin:0;flex:1;min-width:0}
+.previews canvas{width:100%;display:block;border-radius:4px}
+.previews figcaption{font-size:12px;color:var(--mute);text-align:center;margin-top:3px}
+#drop{border:2px dashed var(--line);border-radius:12px;min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px;color:var(--mute);transition:border-color .15s,background .15s}
+#drop.over{border-color:var(--accent);background:#2b2c26;color:var(--text)}
+#drop strong{color:var(--text);font-size:17px}
+#log{margin:12px 0 0;font-size:13px;color:var(--err)}
+#log div{margin:2px 0}
+#log .ok{color:var(--mute)}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:18px 0 10px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px}
+.card canvas{width:100%;display:block;border-radius:3px}
+.meta{display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:12px;color:var(--mute);gap:6px}
+.low{color:var(--accent)}
+.acts{display:flex;gap:4px}
+.notice{font-size:12px;color:var(--mute);margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>모작 연습 템플릿 메이커</h1>
+  <p>핀터레스트 그림을 끌어다 놓으면 왼쪽 그림 · 오른쪽 빈 공간 이미지로 바꿔줘요. 크롬·엣지 등 크로미움 기반 데스크톱 브라우저를 권장해요.</p>
+</header>
+<main>
+<aside>
+  <label for="preset">기기 프리셋</label>
+  <select id="preset"></select>
+  <div class="row">
+    <div style="flex:1"><label for="w">가로(px)</label><input type="number" id="w" min="200" max="8000"></div>
+    <div style="flex:1"><label for="h">세로(px)</label><input type="number" id="h" min="200" max="8000"></div>
+  </div>
+  <label for="ratio">그림 영역 너비 <span class="val" id="ratioV"></span></label>
+  <input type="range" id="ratio" min="20" max="80" step="1">
+  <label for="gray">배경 회색 <span class="val" id="grayV"></span></label>
+  <input type="range" id="gray" min="0" max="255" step="1">
+  <label for="fit">그림 맞춤 방식</label>
+  <select id="fit">
+    <option value="contain">전체가 보이게 맞춤</option>
+    <option value="cover">영역을 채우고 넘치는 부분은 자름</option>
+  </select>
+  <label for="q">JPG 품질 <span class="val" id="qV"></span></label>
+  <input type="range" id="q" min="60" max="100" step="1">
+  <div class="previews">
+    <figure><canvas id="pvL"></canvas><figcaption>가로 그림 예시</figcaption></figure>
+    <figure><canvas id="pvP"></canvas><figcaption>세로 그림 예시</figcaption></figure>
+  </div>
+</aside>
+<section>
+  <div id="drop" tabindex="0">
+    <strong>여기에 핀터레스트 그림을 끌어다 놓으세요</strong>
+    <span>썸네일을 그대로 끌어도 큰 버전을 자동으로 찾아요. 여러 번 나눠서 넣어도 돼요.</span>
+  </div>
+  <div id="log" aria-live="polite"></div>
+  <div class="bar">
+    <span id="count">0장</span>
+    <div class="row">
+      <button class="ghost" id="clear" disabled>모두 지우기</button>
+      <button id="zip" disabled>ZIP으로 모두 받기</button>
+    </div>
+  </div>
+  <div id="grid"></div>
+  <p class="notice">설정을 바꾸면 아래 미리보기에 바로 반영돼요. 입력한 설정은 이 브라우저에 저장돼요.</p>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const PRESETS = [
+  ["갤럭시 탭 S4 (2560×1600)",2560,1600],
+  ["갤럭시 탭 S8+ (2800×1752)",2800,1752],
+  ["아이패드 프로 11\" (2388×1668)",2388,1668],
+  ["아이패드 에어 10.9\" (2360×1640)",2360,1640],
+  ["FHD 16:9 (1920×1080)",1920,1080],
+  ["직접 입력",0,0]
+];
+const DEF = {w:2560,h:1600,ratio:50,gray:120,fit:"contain",q:92};
+let cfg = {...DEF};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem("moja-cfg") || "{}")); } catch(e){}
+let items = [], seq = 0;
+
+// ---------- settings ----------
+PRESETS.forEach((p,i) => $("#preset").add(new Option(p[0], i)));
+function syncPreset(){
+  const i = PRESETS.findIndex(p => p[1]===cfg.w && p[2]===cfg.h);
+  $("#preset").value = i >= 0 ? i : PRESETS.length-1;
+}
+function applyUI(){
+  $("#w").value = cfg.w; $("#h").value = cfg.h;
+  $("#ratio").value = cfg.ratio; $("#gray").value = cfg.gray;
+  $("#fit").value = cfg.fit; $("#q").value = cfg.q;
+  $("#ratioV").textContent = cfg.ratio + "%";
+  $("#grayV").textContent = cfg.gray;
+  $("#qV").textContent = cfg.q;
+  syncPreset();
+}
+function onChange(){
+  cfg.w = Math.max(200, Math.min(8000, +$("#w").value || DEF.w));
+  cfg.h = Math.max(200, Math.min(8000, +$("#h").value || DEF.h));
+  cfg.ratio = +$("#ratio").value; cfg.gray = +$("#gray").value;
+  cfg.fit = $("#fit").value; cfg.q = +$("#q").value;
+  try { localStorage.setItem("moja-cfg", JSON.stringify(cfg)); } catch(e){}
+  applyUI(); drawPreviews(); renderGrid();
+}
+["w","h","ratio","gray","fit","q"].forEach(id => $("#"+id).addEventListener("input", onChange));
+$("#preset").addEventListener("change", e => {
+  const p = PRESETS[+e.target.value];
+  if (p[1]) { $("#w").value = p[1]; $("#h").value = p[2]; onChange(); }
+});
+
+// ---------- compose ----------
+function compose(cv, src, W, H){
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d"), g = cfg.gray;
+  c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect(0,0,W,H);
+  const area = W * cfg.ratio / 100;
+  const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+  const k = cfg.fit === "cover" ? Math.max(area/sw, H/sh) : Math.min(area/sw, H/sh);
+  const dw = sw*k, dh = sh*k;
+  c.save(); c.beginPath(); c.rect(0,0,area,H); c.clip();
+  c.drawImage(src, (area-dw)/2, (H-dh)/2, dw, dh);
+  c.restore();
+}
+function drawPreviews(){
+  [["#pvL",4/3,"#6f8fae"],["#pvP",3/4,"#c98f6a"]].forEach(([sel,asp,col]) => {
+    const cv = $(sel), W = 320, H = Math.round(320*cfg.h/cfg.w);
+    cv.width = W; cv.height = H;
+    const c = cv.getContext("2d"), g = cfg.gray;
+    c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect(0,0,W,H);
+    const area = W*cfg.ratio/100;
+    c.setLineDash([5,4]); c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(area,0); c.lineTo(area,H); c.stroke(); c.setLineDash([]);
+    const sw = 1000*asp, sh = 1000;
+    const k = cfg.fit === "cover" ? Math.max(area/sw,H/sh) : Math.min(area/sw,H/sh);
+    c.save(); c.beginPath(); c.rect(0,0,area,H); c.clip();
+    c.fillStyle = col; c.fillRect((area-sw*k)/2,(H-sh*k)/2,sw*k,sh*k);
+    c.restore();
+    c.fillStyle = "rgba(255,255,255,.7)"; c.font = "12px sans-serif"; c.textAlign = "center";
+    c.fillText("빈 공간", area + (W-area)/2, H/2);
+  });
+}
+
+// ---------- items ----------
+function renderGrid(){
+  const grid = $("#grid"); grid.innerHTML = "";
+  items.forEach(it => {
+    const card = document.createElement("div"); card.className = "card";
+    const cv = document.createElement("canvas");
+    compose(cv, it.img, 480, Math.round(480*cfg.h/cfg.w));
+    const meta = document.createElement("div"); meta.className = "meta";
+    const sw = it.img.naturalWidth;
+    const info = document.createElement("span");
+    info.textContent = `원본 ${sw}×${it.img.naturalHeight}` + (it.low ? " · 저해상도" : "");
+    if (it.low) info.className = "low";
+    const acts = document.createElement("div"); acts.className = "acts";
+    const dl = document.createElement("button"); dl.className = "ghost"; dl.textContent = "저장";
+    dl.onclick = async () => save(await toBlob(it), it.name);
+    const rm = document.createElement("button"); rm.className = "ghost"; rm.textContent = "삭제";
+    rm.onclick = () => { items = items.filter(x => x !== it); renderGrid(); };
+    acts.append(dl, rm); meta.append(info, acts);
+    card.append(cv, meta); grid.append(card);
+  });
+  $("#count").textContent = items.length + "장";
+  $("#zip").disabled = $("#clear").disabled = !items.length;
+}
+function toBlob(it){
+  const cv = document.createElement("canvas");
+  compose(cv, it.img, cfg.w, cfg.h);
+  return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error("저장 실패")), "image/jpeg", cfg.q/100));
+}
+function save(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$("#clear").onclick = () => { items = []; renderGrid(); };
+$("#zip").onclick = async () => {
+  if (typeof JSZip === "undefined") return log("ZIP 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.", true);
+  const btn = $("#zip"); btn.disabled = true;
+  try {
+    const zip = new JSZip();
+    for (let i = 0; i < items.length; i++){
+      btn.textContent = `만드는 중 ${i+1}/${items.length}`;
+      zip.file(items[i].name, await toBlob(items[i]));
+    }
+    const blob = await zip.generate({type:"blob", compression:"STORE"});
+    save(blob, "모작연습.zip");
+  } catch(e){ log("ZIP 만들기에 실패했어요: " + e.message, true); }
+  btn.textContent = "ZIP으로 모두 받기"; btn.disabled = !items.length;
+};
+
+// ---------- loading ----------
+function log(msg, err){
+  const d = document.createElement("div"); d.textContent = msg; if (!err) d.className = "ok";
+  $("#log").append(d); while ($("#log").children.length > 6) $("#log").firstChild.remove();
+}
+function loadImg(url, cors){
+  return new Promise((res, rej) => {
+    const im = new Image(); if (cors) im.crossOrigin = "anonymous";
+    im.onload = () => res(im); im.onerror = () => rej(new Error("load"));
+    im.src = url;
+  });
+}
+function isPin(u){ return /^https?:\/\/i\.pinimg\.com\//.test(u); }
+function candidates(u){
+  if (!isPin(u)) return [u];
+  const base = u.replace(/\/(?:\d+x|originals)\//, "/@@/");
+  if (!base.includes("/@@/")) return [u];
+  return [...new Set([base.replace("@@","originals"), base.replace("@@","736x"), u])];
+}
+function nameFor(){ return "pin_" + String(++seq).padStart(3,"0") + ".jpg"; }
+function addItem(img, low){ items.push({img, low, name: nameFor()}); renderGrid(); }
+
+async function addFromUrl(url){
+  let sawLoad = false;
+  for (const u of candidates(url)){
+    try { const im = await loadImg(u, true); addItem(im, im.naturalWidth < 1000); return true; }
+    catch(e){}
+  }
+  return false;
+}
+async function addFromFile(f){
+  const url = URL.createObjectURL(f);
+  try { const im = await loadImg(url, false); addItem(im, im.naturalWidth < 1000); return true; }
+  catch(e){ return false; }
+}
+function extract(dt){
+  const urls = [];
+  const html = dt.getData("text/html");
+  if (html){
+    try { new DOMParser().parseFromString(html,"text/html").querySelectorAll("img").forEach(i => i.src && urls.push(i.src)); } catch(e){}
+  }
+  (dt.getData("text/uri-list") + "\n" + dt.getData("text/plain")).split(/\s+/).forEach(s => { if (/^https?:\/\//.test(s)) urls.push(s); });
+  const uniq = [...new Set(urls)];
+  const pins = uniq.filter(isPin);
+  const imgs = uniq.filter(u => !isPin(u) && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(u));
+  return {urls: pins.length ? pins : imgs, files: [...dt.files].filter(f => f.type.startsWith("image/"))};
+}
+const drop = $("#drop");
+["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", async e => {
+  const {urls, files} = extract(e.dataTransfer); // 반드시 await 전에 읽어야 함
+  if (!urls.length && !files.length) return log("이미지를 찾지 못했어요. 그림 자체를 끌어다 놓아 주세요.", true);
+  if (urls.length){
+    let ok = false;
+    for (const u of urls) ok = (await addFromUrl(u)) || ok;
+    if (ok) return log("추가했어요.");
+  }
+  if (files.length){
+    let ok = false;
+    for (const f of files) ok = (await addFromFile(f)) || ok;
+    if (ok) return log(urls.length ? "이미지 서버가 큰 버전을 막고 있어서, 끌어온 작은 이미지를 대신 넣었어요." : "추가했어요.");
+  }
+  log("이미지 서버가 가져오기를 막고 있어요. 이 메시지가 뜨면 중계(Worker)가 필요해요.", true);
+});
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+
+applyUI(); drawPreviews(); renderGrid();
+</script>
+</body>
+</html>
