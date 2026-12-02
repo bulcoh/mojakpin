@@ -9,7 +9,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif}
 .page{max-width:720px;margin:0 auto;padding:28px 24px 24px}
-footer{margin-top:48px;text-align:center;font-size:11px;color:var(--mute);opacity:.8}
+footer{margin-top:18px;text-align:center;font-size:11px;color:var(--mute);opacity:.8}
+.top{max-width:480px;margin:0 auto}
 #drop{min-height:200px;background:transparent;border:2px dashed var(--ink);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;text-align:center;transition:background .15s}
 #drop strong{font-size:40px;font-weight:700}
 #drop small{font-size:12px;color:var(--mute);line-height:1.6}
@@ -24,7 +25,7 @@ footer{margin-top:48px;text-align:center;font-size:11px;color:var(--mute);opacit
 #log:empty{display:none}
 #log div{margin:2px 0}
 #log .dbg{font-size:11px;color:var(--mute);word-break:break-all}
-.panel{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.panel{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
 .size{display:flex;gap:20px}
 .size label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;white-space:nowrap;font-size:14px;color:var(--mute)}
 .size input{flex:1;min-width:0;width:auto}
@@ -41,12 +42,14 @@ input[type=number]{width:100%;font:inherit;background:var(--field);color:var(--i
 </head>
 <body>
 <div class="page">
+  <div class="top">
   <div id="drop" tabindex="0">
     <strong>Drag&amp;Drop</strong>
-    <small>핀터레스트 그림을 끌어다 놓으세요. 썸네일을 그대로 끌어도 되고, 가로 약 700px 크기로 가져와요.<br>여러 번 나눠서 넣어도 돼요. 크롬·엣지 같은 크로미움 기반 데스크톱 브라우저를 권장해요.</small>
+    <small>핀터레스트 그림을 끌어다 놓으세요. 썸네일을 그대로 끌어도 돼요.<br>여러 번 나눠서 넣어도 돼요. 크롬·엣지 같은 크로미움 기반 데스크톱 브라우저를 권장해요.</small>
   </div>
   <div class="thumbs"><b id="count">0장</b><span id="thumbs" style="display:contents"></span></div>
   <div id="log" aria-live="polite"></div>
+  </div>
   <div class="panel">
     <div class="size">
       <label>가로<input type="number" id="w" min="200" max="8000"></label>
