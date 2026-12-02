@@ -1,6 +1,4 @@
-// Cloudflare Worker: 핀터레스트 이미지를 CORS 헤더를 붙여 중계해요.
-//   ?url=<i.pinimg.com 이미지 주소>   → 이미지 그대로 반환
-//   ?page=<핀 링크>                   → {"image": "<대표 이미지 주소>"} (최선 노력, 구조가 바뀌면 안 될 수 있음)
+
 const CORS = { "Access-Control-Allow-Origin": "*" };
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const PROXY = "https://young-dust-95f5.bulcohiplay50.workers.dev";
