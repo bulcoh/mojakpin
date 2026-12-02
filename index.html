@@ -14,7 +14,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <title>모작 핀 v0.1</title>
 <style>
-:root{--bg:#a0a0a0;--panel:#b3b3b3;--field:#c9c9c9;--line:#7d7d7d;--ink:#1d1f21;--mute:#4a4d50;--accent:#e8c547}
+:root{--bg:#bfbfbf;--panel:#b3b3b3;--field:#c9c9c9;--line:#7d7d7d;--ink:#1d1f21;--mute:#4a4d50;--accent:#e8c547}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif}
 .page{max-width:720px;margin:0 auto;padding:28px 24px 24px}
@@ -78,7 +78,7 @@ input[type=number]{width:100%;font:inherit;background:var(--field);color:var(--i
 const PROXY = "https://young-dust-95f5.bulcohiplay50.workers.dev";
 
 const $ = s => document.querySelector(s);
-const GRAY = 128, QUALITY = 0.92;
+const GRAY = 160, QUALITY = 0.92;
 const SIZE = "736x"; // 더 큰 원본이 필요하면 "originals" (대신 느려져요)
 const cfg = {w:2560, h:1600, ratio:50};
 try { Object.assign(cfg, JSON.parse(localStorage.getItem("moja-cfg") || "{}")); } catch(e){}
@@ -113,7 +113,7 @@ function drawPreviews(){
     const cv = $(sel), W = 320, H = Math.round(320*cfg.h/cfg.w);
     cv.width = W; cv.height = H;
     const c = cv.getContext("2d");
-    c.fillStyle = "#808080"; c.fillRect(0,0,W,H);
+    c.fillStyle = "#a0a0a0"; c.fillRect(0,0,W,H);
     const area = W*cfg.ratio/100, k = Math.min(area/(asp*100), H/100);
     c.fillStyle = "#d9d4c7"; c.fillRect((area-asp*100*k)/2,(H-100*k)/2,asp*100*k,100*k);
     c.fillStyle = "#1d1f21"; c.fillRect(area-1.5,0,3,H);
