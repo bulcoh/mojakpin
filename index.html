@@ -4,51 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>모작 핀 v0.1</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
 <style>
-:root{--ink:#111;--gray:#a0a0a0}
+:root{--bg:#a0a0a0;--panel:#b3b3b3;--field:#c9c9c9;--line:#7d7d7d;--ink:#1d1f21;--mute:#4a4d50;--accent:#e8c547}
 *{box-sizing:border-box}
-body{margin:0;background:var(--gray);color:var(--ink);font:16px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif}
-.page{max-width:720px;min-height:100vh;margin:0 auto;padding:16px 56px 60px;border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
-h1{margin:0 0 18px;text-align:center;font:400 56px/1.1 "Nanum Pen Script",cursive}
-#drop{height:200px;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font-size:52px;letter-spacing:-1px;transition:background .15s}
-#drop.over{background:rgba(255,255,255,.28)}
-#log{margin:8px 0 0;font-size:13px;min-height:20px}
-#log div{margin:2px 0}
-#log .dbg{font-size:11px;opacity:.7;word-break:break-all}
-.thumbs{display:flex;align-items:center;gap:8px;margin:6px 0 0;min-height:52px;flex-wrap:wrap}
-.thumbs b{font-size:28px;font-weight:400;margin-right:6px}
-.thumbs button{padding:0;width:48px;height:48px;border:2px solid var(--ink);background:none;cursor:pointer}
-.thumbs button.low{border-color:#c0392b;border-style:dashed}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Noto Sans KR",system-ui,sans-serif}
+.page{max-width:720px;margin:0 auto;padding:28px 24px 24px}
+footer{margin-top:48px;text-align:center;font-size:11px;color:var(--mute);opacity:.8}
+#drop{min-height:200px;background:transparent;border:2px dashed var(--ink);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;text-align:center;transition:background .15s}
+#drop strong{font-size:40px;font-weight:700}
+#drop small{font-size:12px;color:var(--mute);line-height:1.6}
+#drop.over{background:rgba(255,255,255,.3)}
+.thumbs{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.thumbs b{font-size:20px;font-weight:700;margin-right:6px}
+.thumbs button{padding:0;width:48px;height:48px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--field);cursor:pointer}
+.thumbs button.low{border-color:#b3261e;border-style:dashed}
 .thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 .thumbs button:hover img{opacity:.35}
-.size{display:flex;gap:28px;margin-top:34px;font-size:20px}
-.size label{display:flex;align-items:center;gap:8px;flex:1}
-input[type=number]{width:100%;font:inherit;background:transparent;color:var(--ink);border:0;border-bottom:2px solid var(--ink);padding:2px 4px;border-radius:0}
-.ratio{display:flex;align-items:center;gap:18px;margin-top:14px;font-size:20px}
+#log{margin:6px 0 0;font-size:13px;color:#7a1f14}
+#log:empty{display:none}
+#log div{margin:2px 0}
+#log .dbg{font-size:11px;color:var(--mute);word-break:break-all}
+.panel{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.size{display:flex;gap:20px}
+.size label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;white-space:nowrap;font-size:14px;color:var(--mute)}
+.size input{flex:1;min-width:0;width:auto}
+input[type=number]{width:100%;font:inherit;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 8px}
+.ratio{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:14px;color:var(--mute)}
 .ratio input{flex:1;accent-color:var(--ink)}
-.ratio output{min-width:3em;text-align:right}
-.previews{display:flex;gap:24px;margin-top:14px}
-.previews canvas{flex:1;min-width:0;width:50%;display:block;border:2px solid var(--ink)}
-#dl{display:block;margin:34px auto 0;width:300px;padding:14px 0;font:inherit;font-size:32px;color:var(--ink);background:transparent;border:2px solid var(--ink);cursor:pointer}
-#dl:disabled{opacity:.4;cursor:default}
-#dl:not(:disabled):hover{background:rgba(255,255,255,.28)}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ratio output{min-width:3em;text-align:right;color:var(--ink)}
+.previews{display:flex;gap:14px;margin-top:14px}
+.previews canvas{flex:1;min-width:0;width:50%;display:block;border:1px solid var(--line);border-radius:4px}
+#dl{display:block;margin:20px auto 0;width:300px;padding:12px 0;font:inherit;font-size:20px;font-weight:700;color:var(--ink);background:var(--accent);border:0;border-radius:8px;cursor:pointer}
+#dl:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 </style>
 </head>
 <body>
 <div class="page">
-  <h1>모작 핀 v0.1</h1>
-  <div id="drop" tabindex="0">Drag&amp;Drop</div>
-  <div id="log" aria-live="polite"></div>
-  <div class="thumbs"><b id="count">0장</b><span id="thumbs" style="display:contents"></span></div>
-  <div class="size">
-    <label>가로(<input type="number" id="w" min="200" max="8000">)</label>
-    <label>세로(<input type="number" id="h" min="200" max="8000">)</label>
+  <div id="drop" tabindex="0">
+    <strong>Drag&amp;Drop</strong>
+    <small>핀터레스트 그림을 끌어다 놓으세요. 썸네일을 그대로 끌어도 되고, 가로 약 700px 크기로 가져와요.<br>여러 번 나눠서 넣어도 돼요. 크롬·엣지 같은 크로미움 기반 데스크톱 브라우저를 권장해요.</small>
   </div>
-  <div class="ratio"><span>그림 너비 영역</span><input type="range" id="ratio" min="20" max="80" step="1" aria-label="그림 너비 영역"><output id="ratioV"></output></div>
-  <div class="previews"><canvas id="pvL"></canvas><canvas id="pvP"></canvas></div>
+  <div class="thumbs"><b id="count">0장</b><span id="thumbs" style="display:contents"></span></div>
+  <div id="log" aria-live="polite"></div>
+  <div class="panel">
+    <div class="size">
+      <label>가로<input type="number" id="w" min="200" max="8000"></label>
+      <label>세로<input type="number" id="h" min="200" max="8000"></label>
+    </div>
+    <div class="ratio"><span>그림 너비 영역</span><input type="range" id="ratio" min="20" max="80" step="1" aria-label="그림 너비 영역"><output id="ratioV"></output></div>
+    <div class="previews"><canvas id="pvL"></canvas><canvas id="pvP"></canvas></div>
+  </div>
   <button id="dl" disabled>다운로드</button>
+  <footer>모작 핀 v0.1</footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -59,6 +67,7 @@ const PROXY = "https://young-dust-95f5.bulcohiplay50.workers.dev";
 
 const $ = s => document.querySelector(s);
 const GRAY = 128, QUALITY = 0.92;
+const SIZE = "736x"; // 더 큰 원본이 필요하면 "originals" (대신 느려져요)
 const cfg = {w:2560, h:1600, ratio:50};
 try { Object.assign(cfg, JSON.parse(localStorage.getItem("moja-cfg") || "{}")); } catch(e){}
 let items = [], seq = 0;
@@ -92,10 +101,10 @@ function drawPreviews(){
     const cv = $(sel), W = 320, H = Math.round(320*cfg.h/cfg.w);
     cv.width = W; cv.height = H;
     const c = cv.getContext("2d");
-    c.fillStyle = "#8a8a8a"; c.fillRect(0,0,W,H);
+    c.fillStyle = "#808080"; c.fillRect(0,0,W,H);
     const area = W*cfg.ratio/100, k = Math.min(area/(asp*100), H/100);
-    c.fillStyle = "#c9c9c9"; c.fillRect((area-asp*100*k)/2,(H-100*k)/2,asp*100*k,100*k);
-    c.fillStyle = "#111"; c.fillRect(area-1.5,0,3,H);
+    c.fillStyle = "#d9d4c7"; c.fillRect((area-asp*100*k)/2,(H-100*k)/2,asp*100*k,100*k);
+    c.fillStyle = "#1d1f21"; c.fillRect(area-1.5,0,3,H);
   });
 }
 
@@ -166,7 +175,7 @@ function candidates(u){
   if (!isPinImg(u)) return [u];
   const base = u.replace(/\/(?:\d+x|originals)\//, "/@@/");
   if (!base.includes("/@@/")) return [u];
-  return [...new Set([base.replace("@@","originals"), base.replace("@@","736x"), u])];
+  return [...new Set([base.replace("@@",SIZE), base.replace("@@","736x"), u])];
 }
 async function addFromUrl(url){
   if (isPinPage(url)){            // 핀 링크만 넘어온 경우: 중계가 있으면 대표 이미지를 찾아봄
